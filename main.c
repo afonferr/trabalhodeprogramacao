@@ -2,78 +2,171 @@
  * Utilização de IA
  * Ferramenta: [nome da ferramenta]
  * Nível de Pensamento: [baixo/medio/alto]
- * Finalidade: explicação linha a linha da estrutura do menu em main.c
- * Partes afetadas: main.c (função main e ciclo do menu)
- * Alterações realizadas pelo estudante: [descreve aqui as tuas adaptações e nomes de funções]
+ * Finalidade: estruturação e explicação da função main, menu interativo e ligação aos módulos
+ * Partes afetadas: main.c
+ * Alterações realizadas pelo estudante: [descreve aqui as tuas adaptações e verificações]
  */
 
-#include <stdio.h>        // Inclui funções padrão de entrada/saída (ex: printf, scanf, getchar)
-#include <stdlib.h>       // Inclui utilitários gerais (ex: gestão de memória e constantes como EXIT_SUCCESS)
-#include "dados.h"        // Inclui as estruturas (RegistoAr, ColecaoRegistos) e gestão do array dinâmico
-#include "ficheiros.h"    // Inclui as funções de leitura do CSV e exportação de relatórios
-#include "estatistica.h"  // Inclui os cálculos estatísticos (média, mediana, moda, desvio padrão, outliers)
+#include <stdio.h>                                      // Inclui funções padrão de entrada/saída (printf, scanf, fgets, getchar)
+#include <stdlib.h>                                     // Inclui utilitários gerais (gestão de memória e tipos padrão)
+#include <string.h>                                     // Inclui strcspn para remover quebras de linha (\n e \r\n)
+#include "dados.h"                                      // Inclui RegistoAr, ColecaoRegistos e funções da Fase 1
+#include "ficheiros.h"                                  // Inclui carregar_csv e exportar_relatorio_anomalias da Fase 2
+#include "estatistica.h"                                // Inclui ResumoEstatistico, estatísticas e outliers da Fase 3
 
-// Função auxiliar (static = visível apenas neste ficheiro) para limpar o lixo do teclado
-static void limpar_buffer_linha(void) {
-    int c;                                                // Guarda cada caráter lido (int para suportar EOF)
-    while ((c = getchar()) != '\n' && c != EOF) { 
-        // Lê e descarta carateres até encontrar ENTER ('\n') ou fim de ficheiro
+// Função auxiliar (static = visível apenas neste ficheiro) para limpar carateres restantes no buffer do teclado
+static void limpar_buffer_linha(void) {                 // Não recebe argumentos nem devolve valor
+    int c;                                              // Guarda o caráter lido (int para detetar EOF corretamente)
+    while ((c = getchar()) != '\n' && c != EOF) {       // Descarta carateres até encontrar fim de linha ou fim de entrada
     }
 }
 
-int main(void) {
-    ColecaoRegistos colecao;                              // Declara a estrutura que guarda o ponteiro dinâmico, total e capacidade
-    inicializar_colecao(&colecao, 50);                    // Aloca memória inicial para 50 registos (passa endereço & para alterar a struct)
+int main(void) {                                        // Ponto de entrada do programa
+    ColecaoRegistos colecao;                            // Estrutura que guarda o ponteiro dinâmico, total e capacidade
+    if (!inicializar_colecao(&colecao, 50)) {           // Inicializa a coleção dinâmica com capacidade inicial de 50 registos
+        printf("Erro critico ao inicializar memoria.\n"); // Informa caso falhe a alocação inicial
+        return 1;                                       // Termina com código de erro se não houver memória inicial
+    }
 
-    int opcao = -1;                                       // Guarda a escolha do utilizador; inicia a -1 para não coincidir com nenhuma opção válida
+    ResumoEstatistico resumo;                          // Declarada uma única vez no âmbito de main para evitar redeclarações
+    int opcao = -1;                                     // Guarda a opção escolhida pelo utilizador
 
-    do {                                                  // Inicia o ciclo do menu (executa pelo menos uma vez antes de verificar a condição)
-        // Mostra o cabeçalho exigido no enunciado com os contadores atualizados (%zu é o especificador para size_t)
+    do { 
+        printf("============================================================\n"); // Separador visual do menu                                              // Inicia o ciclo do menu interativo
         printf("\nANALISE DE DADOS DE QUALIDADE DO AR (Registos: %zu / Cap: %zu)\n",
-               colecao.total, colecao.capacidade);
-        printf("============================================================\n"); // Linha visual separadora
-        printf("1. Carregar dataset do ficheiro CSV\n");                            // Opção para importar dados do ficheiro
-        printf("2. Mostrar estatisticas gerais (Media, Mediana, Moda, Desvio Padrao)\n"); // Opção para calcular e mostrar métricas
-        printf("3. Detetar e listar anomalias (Outliers)\n");                       // Opção para identificar valores fora do normal
-        printf("4. Exportar relatorio de anomalias para um novo ficheiro\n");       // Opção para gravar resultados num ficheiro
-        printf("5. Adicionar nova leitura de dados\n");                             // Opção para inserir um registo manualmente
-        printf("0. Sair\n");                                                        // Opção para terminar o programa
-        printf("Escolha uma opcao: ");                                              // Pede ao utilizador que escreva o número da opção
+               colecao.total, colecao.capacidade);      // Mostra os contadores atuais de registos e capacidade
+        printf("============================================================\n"); // Separador visual do menu
+        printf("1. Carregar dataset do ficheiro CSV\n");                          // Opção 1: carregar CSV
+        printf("2. Mostrar estatisticas gerais (Media, Mediana, Moda, Desvio Padrao)\n"); // Opção 2: estatísticas
+        printf("3. Detetar e listar anomalias (Outliers)\n");                     // Opção 3: outliers
+        printf("4. Exportar relatorio de anomalias para um novo ficheiro\n");     // Opção 4: exportar relatório
+        printf("5. Adicionar nova leitura de dados\n");                           // Opção 5: inserir leitura manual
+        printf("0. Sair\n");                                                      // Opção 0: sair e libertar memória
+        printf("Escolha uma opcao: ");                                            // Solicita a escolha ao utilizador
 
-        // Lê um inteiro do teclado; scanf devolve 1 se leu com sucesso um número
-        if (scanf("%d", &opcao) != 1) {
-            printf("Entrada invalida. Introduza um numero.\n"); // Avisa o utilizador caso tenha escrito letras ou símbolos
-            limpar_buffer_linha();                        // Limpa os carateres inválidos que ficaram presos no buffer do teclado
-            opcao = -1;                                   // Garante que a opção não fica com um valor residual inválido
-            continue;                                     // Salta o resto desta iteração e volta ao topo do ciclo do-while
+        if (scanf("%d", &opcao) != 1) {                 // Lê um inteiro; se não for um número válido:
+            printf("Entrada invalida. Introduza um numero.\n"); // Avisa o utilizador
+            limpar_buffer_linha();                      // Limpa a entrada inválida do buffer
+            opcao = -1;                                 // Garante valor neutro
+            continue;                                   // Volta ao início do ciclo do-while
         }
-        limpar_buffer_linha();                            // Limpa o '\n' (ENTER) que ficou no buffer após ler o número
+        limpar_buffer_linha();                          // Limpa o '\n' deixado pelo scanf no buffer
 
-        switch (opcao) {                                  // Decide qual bloco executar consoante o número guardado em 'opcao'
-            case 1:                                       // Se o utilizador escolheu 1:
-                /* Chamar funcao de carregamento do CSV */
-                break;                                    // Sai do switch (evita executar os casos seguintes)
-            case 2:                                       // Se o utilizador escolheu 2:
-                /* Verificar colecao.total > 0 e chamar funcoes de estatistica */
-                break;                                    // Sai do switch
-            case 3:                                       // Se o utilizador escolheu 3:
-                /* Verificar colecao.total > 0 e chamar funcao de outliers */
-                break;                                    // Sai do switch
-            case 4:                                       // Se o utilizador escolheu 4:
-                /* Chamar funcao de exportacao para ficheiro */
-                break;                                    // Sai do switch
-            case 5:                                       // Se o utilizador escolheu 5:
-                /* Ler campos da nova leitura e adicionar a &colecao */
-                break;                                    // Sai do switch
-            case 0:                                       // Se o utilizador escolheu 0:
-                libertar_colecao(&colecao);               // Liberta a memória dinâmica (free) antes de encerrar para evitar memory leaks
-                printf("A sair e a libertar memoria...\n"); // Informa o utilizador que o programa vai terminar
-                break;                                    // Sai do switch
-            default:                                      // Se o número não for nenhum dos anteriores (ex: 9 ou -2):
-                printf("Opcao indisponivel.\n");          // Informa que a opção não existe
-                break;                                    // Sai do switch
+        switch (opcao) {                                // Seleciona a ação conforme a opção escolhida
+            case 1: {                                   // Bloco isolado para variáveis locais do case 1
+                char caminho[256];                      // Guarda o nome ou caminho do ficheiro CSV
+                printf("Nome/caminho do ficheiro CSV: "); // Pede o ficheiro ao utilizador
+                if (fgets(caminho, sizeof(caminho), stdin) != NULL) { // Lê a linha com o caminho
+                    caminho[strcspn(caminho, "\r\n")] = '\0'; // Remove '\n' ou '\r\n' no final
+                    if (carregar_csv(caminho, &colecao)) { // Carrega os registos do CSV para a coleção dinâmica
+                        printf("Dataset carregado com sucesso! Total atual: %zu registos.\n", colecao.total); // Confirma
+                    } else {                            // Se falhar a abertura ou leitura:
+                        printf("Falha ao carregar o ficheiro CSV.\n"); // Informa o erro
+                    }
+                }
+                break;                                  // Sai do switch
+            }
+
+            case 2: {                                   // Bloco isolado para variáveis locais do case 2
+                if (calcular_estatisticas_co(&colecao, &resumo)) { // Calcula métricas de CO sobre a coleção
+                    const char *nomes_estado[] = {"SEGURO", "ALERTA", "PERIGO"}; // Nomes legíveis para o enum da moda
+                    printf("\n--- ESTATISTICAS GERAIS (CO) ---\n"); // Cabeçalho das estatísticas
+                    printf("Media:         %.2f\n", resumo.media); // Imprime a média
+                    printf("Desvio Padrao: %.2f\n", resumo.desvio_padrao); // Imprime o desvio padrão
+                    printf("Mediana:       %.2f\n", resumo.mediana); // Imprime a mediana
+                    printf("Minimo:        %.2f\n", resumo.minimo); // Imprime o mínimo
+                    printf("Maximo:        %.2f\n", resumo.maximo); // Imprime o máximo
+                    printf("Moda (Estado): %s (Seg: %zu | Ale: %zu | Per: %zu)\n", // Imprime moda e contagens por estado
+                           nomes_estado[resumo.moda_estado], // Converte o enum para texto
+                           resumo.contagem_estados[0],  // Total em ESTADO_SEGURO
+                           resumo.contagem_estados[1],  // Total em ESTADO_ALERTA
+                           resumo.contagem_estados[2]); // Total em ESTADO_PERIGO
+                } else {                                // Se não houver registos carregados:
+                    printf("Sem registos carregados para calcular estatisticas.\n"); // Avisa o utilizador
+                }
+                break;                                  // Sai do switch
+            }
+
+            case 3: {                                   // Bloco isolado para o case 3
+                if (calcular_estatisticas_co(&colecao, &resumo)) { // Calcula média e desvio padrão atuais
+                    printf("\n--- ANOMALIAS DETETADAS (OUTLIERS) ---\n"); // Cabeçalho da listagem
+                    size_t total_out = contar_e_listar_outliers_co(&colecao, resumo.media, resumo.desvio_padrao, true); // Lista e conta
+                    printf("Total de anomalias encontradas: %zu\n", total_out); // Mostra o total
+                } else {                                // Se não existirem dados:
+                    printf("Sem registos carregados para analisar anomalias.\n"); // Avisa o utilizador
+                }
+                break;                                  // Sai do switch
+            }
+
+            case 4: {                                   // Bloco isolado para o case 4
+                if (!calcular_estatisticas_co(&colecao, &resumo)) { // Garante que há dados e obtém média e DP
+                    printf("Sem registos carregados para exportar.\n"); // Avisa se estiver vazio
+                    break;                              // Sai do switch
+                }
+                char saida[256];                        // Guarda o nome do ficheiro de relatório a criar
+                printf("Nome do ficheiro de relatorio a criar (ex: relatorio.txt): "); // Pede o nome do ficheiro
+                if (fgets(saida, sizeof(saida), stdin) != NULL) { // Lê o nome do ficheiro
+                    saida[strcspn(saida, "\r\n")] = '\0'; // Remove '\n' ou '\r\n' no final
+                    double lim_inf = resumo.media - (2.0 * resumo.desvio_padrao); // Calcula limite inferior (média - 2*DP)
+                    double lim_sup = resumo.media + (2.0 * resumo.desvio_padrao); // Calcula limite superior (média + 2*DP)
+                    if (exportar_relatorio_anomalias(saida, &colecao, lim_inf, lim_sup)) { // Escreve o ficheiro
+                        printf("Relatorio exportado com sucesso para '%s'.\n", saida); // Confirma exportação
+                    } else {                            // Se falhar a escrita:
+                        printf("Erro ao exportar relatorio.\n"); // Informa o erro
+                    }
+                }
+                break;                                  // Sai do switch
+            }
+
+            case 5: {                                   // Bloco isolado para o case 5
+                RegistoAr novo;                         // Estrutura temporária para a nova leitura
+                printf("Data e Hora (ex: 10/03/2004 18.00.00): "); // Pede data e hora
+                if (fgets(novo.data_hora, sizeof(novo.data_hora), stdin) == NULL) { // Lê a string
+                    break;                              // Sai se falhar a leitura
+                }
+                novo.data_hora[strcspn(novo.data_hora, "\r\n")] = '\0'; // Remove '\n' no final
+
+                printf("Valor de CO: ");                // Pede o valor de CO
+                if (scanf("%lf", &novo.co) != 1) {      // Lê double de CO
+                    printf("Valor invalido.\n");        // Avisa se não for número
+                    limpar_buffer_linha();              // Limpa buffer
+                    break;                              // Sai do switch
+                }
+
+                printf("Temperatura: ");                // Pede a temperatura
+                if (scanf("%lf", &novo.temperatura) != 1) { // Lê double de temperatura
+                    printf("Valor invalido.\n");        // Avisa se não for número
+                    limpar_buffer_linha();              // Limpa buffer
+                    break;                              // Sai do switch
+                }
+
+                printf("Valor de NOx: ");               // Pede o valor de NOx
+                if (scanf("%lf", &novo.nox) != 1) {     // Lê double de NOx
+                    printf("Valor invalido.\n");        // Avisa se não for número
+                    limpar_buffer_linha();              // Limpa buffer
+                    break;                              // Sai do switch
+                }
+                limpar_buffer_linha();                  // Limpa o '\n' pendente após o último scanf
+
+                novo.estado = classificar_co(novo.co);  // Classifica o estado de poluição pelo CO
+                if (adicionar_registo(&colecao, novo)) { // Adiciona à coleção (com realloc automático se cheio)
+                    printf("Registo adicionado! (Registos: %zu / Cap: %zu)\n", colecao.total, colecao.capacidade); // Confirma
+                } else {                                // Se o realloc falhar:
+                    printf("Erro de memoria ao adicionar registo.\n"); // Informa falha de memória
+                }
+                break;                                  // Sai do switch
+            }
+
+            case 0:                                     // Opção 0: sair do programa
+                libertar_colecao(&colecao);             // Liberta toda a memória dinâmica alocada (free)
+                printf("A sair e a libertar memoria...\n"); // Informa o utilizador
+                break;                                  // Sai do switch
+
+            default:                                    // Qualquer outro número não listado
+                printf("Opcao indisponivel.\n");        // Informa que a opção não existe
+                break;                                  // Sai do switch
         }
-    } while (opcao != 0);                                 // Repete o menu enquanto o utilizador não escolher 0 (Sair)
+    } while (opcao != 0);                               // Repete o menu até o utilizador escolher 0
 
-    return 0;                                             // Termina a função main indicando ao sistema operativo que correu sem erros
+    return 0;                                           // Termina a função main com sucesso
 }
