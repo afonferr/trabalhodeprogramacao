@@ -33,9 +33,9 @@ int main(void) {                                        // Ponto de entrada do p
 
     do { 
         printf("============================================================\n"); // Separador visual do menu                                              // Inicia o ciclo do menu interativo
-        printf("\nANALISE DE DADOS DE QUALIDADE DO AR (Registos: %zu / Cap: %zu)\n",
+        printf("ANALISE DE DADOS DE QUALIDADE DO AR (Registos: %zu / Cap: %zu)\n",
                colecao.total, colecao.capacidade);      // Mostra os contadores atuais de registos e capacidade
-        printf("============================================================\n"); // Separador visual do menu
+        printf("============================================================\n\n"); // Separador visual do menu
         printf("1. Carregar dataset do ficheiro CSV\n");                          // Opção 1: carregar CSV
         printf("2. Mostrar estatisticas gerais (Media, Mediana, Moda, Desvio Padrao)\n"); // Opção 2: estatísticas
         printf("3. Detetar e listar anomalias (Outliers)\n");                     // Opção 3: outliers
