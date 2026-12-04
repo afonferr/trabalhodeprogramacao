@@ -21,6 +21,17 @@ static void limpar_buffer_linha(void) {                 // Não recebe argumento
     }
 }
 
+static bool tem_extensao_txt(const char *nome) {         // Verifica se o nome termina em ".txt" e tem pelo menos 1 caráter antes
+    if (nome == NULL) {                                 // Garante que o ponteiro não é nulo
+        return false;                                   // Rejeita ponteiro inválido
+    }
+    size_t len = strlen(nome);                          // Calcula o tamanho da string
+    if (len <= 4) {                                     // Exige algo antes de ".txt" (".txt" sozinho tem 4 carateres)
+        return false;                                   // Rejeita nomes vazios ou curtos demais
+    }
+    return strcmp(nome + len - 4, ".txt") == 0;         // Devolve true se os últimos 4 carateres forem exatamente ".txt"
+}
+
 int main(void) {                                        // Ponto de entrada do programa
     ColecaoRegistos colecao;                            // Estrutura que guarda o ponteiro dinâmico, total e capacidade
     if (!inicializar_colecao(&colecao, 50)) {           // Inicializa a coleção dinâmica com capacidade inicial de 50 registos
@@ -99,21 +110,38 @@ int main(void) {                                        // Ponto de entrada do p
             }
 
             case 4: {                                   // Bloco isolado para o case 4
-                if (!calcular_estatisticas_co(&colecao, &resumo)) { // Garante que há dados e obtém média e DP
+               if (!calcular_estatisticas_co(&colecao, &resumo)) { // Garante que há dados e obtém média e DP
                     printf("Sem registos carregados para exportar.\n"); // Avisa se estiver vazio
                     break;                              // Sai do switch
                 }
+
                 char saida[256];                        // Guarda o nome do ficheiro de relatório a criar
-                printf("Nome do ficheiro de relatorio a criar (ex: relatorio.txt): "); // Pede o nome do ficheiro
-                if (fgets(saida, sizeof(saida), stdin) != NULL) { // Lê o nome do ficheiro
-                    saida[strcspn(saida, "\r\n")] = '\0'; // Remove '\n' ou '\r\n' no final
-                    double lim_inf = resumo.media - (2.0 * resumo.desvio_padrao); // Calcula limite inferior (média - 2*DP)
-                    double lim_sup = resumo.media + (2.0 * resumo.desvio_padrao); // Calcula limite superior (média + 2*DP)
-                    if (exportar_relatorio_anomalias(saida, &colecao, lim_inf, lim_sup)) { // Escreve o ficheiro
-                        printf("Relatorio exportado com sucesso para '%s'.\n", saida); // Confirma exportação
-                    } else {                            // Se falhar a escrita:
-                        printf("Erro ao exportar relatorio.\n"); // Informa o erro
+                bool nome_valido = false;               // Indica se o nome termina em ".txt" com texto antes
+
+                do {                                    // Repete enquanto o nome não tiver a extensão ".txt"
+                    printf("Nome do ficheiro de relatorio a criar (ex: relatorio.txt): "); // Pede o nome do ficheiro
+                    if (fgets(saida, sizeof(saida), stdin) == NULL) { // Lê o nome do ficheiro
+                        break;                          // Sai se falhar a leitura
                     }
+                    saida[strcspn(saida, "\r\n")] = '\0'; // Remove '\n' ou '\r\n' no final
+
+                    if (tem_extensao_txt(saida)) {      // Verifica se tem pelo menos 1 caráter antes de ".txt" e termina em ".txt"
+                        nome_valido = true;             // Marca como válido para sair do ciclo
+                    } else {                            // Se não terminar em ".txt":
+                        printf("Insira corretamente (nomeficheiro.txt)\n"); // Mostra a mensagem pedida
+                    }
+                } while (!nome_valido);                 // Continua a pedir enquanto não for válido
+
+                if (!nome_valido) {                     // Se saiu do ciclo por erro de leitura (EOF):
+                    break;                              // Sai do switch sem tentar exportar
+                }
+
+                double lim_inf = resumo.media - (2.0 * resumo.desvio_padrao); // Calcula limite inferior (média - 2*DP)
+                double lim_sup = resumo.media + (2.0 * resumo.desvio_padrao); // Calcula limite superior (média + 2*DP)
+                if (exportar_relatorio_anomalias(saida, &colecao, lim_inf, lim_sup)) { // Escreve o ficheiro
+                    printf("Relatorio exportado com sucesso para '%s'.\n", saida); // Confirma exportação
+                } else {                                // Se falhar a escrita:
+                    printf("Erro ao exportar relatorio.\n"); // Informa o erro
                 }
                 break;                                  // Sai do switch
             }
