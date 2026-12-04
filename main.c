@@ -79,22 +79,66 @@ int main(void) {                                        // Ponto de entrada do p
             }
 
             case 2: {                                   // Bloco isolado para variáveis locais do case 2
-                if (calcular_estatisticas_co(&colecao, &resumo)) { // Calcula métricas de CO sobre a coleção
-                    const char *nomes_estado[] = {"SEGURO", "ALERTA", "PERIGO"}; // Nomes legíveis para o enum da moda
-                    printf("\n--- ESTATISTICAS GERAIS (CO) ---\n"); // Cabeçalho das estatísticas
-                    printf("Media:         %.2f\n", resumo.media); // Imprime a média
-                    printf("Desvio Padrao: %.2f\n", resumo.desvio_padrao); // Imprime o desvio padrão
-                    printf("Mediana:       %.2f\n", resumo.mediana); // Imprime a mediana
-                    printf("Minimo:        %.2f\n", resumo.minimo); // Imprime o mínimo
-                    printf("Maximo:        %.2f\n", resumo.maximo); // Imprime o máximo
-                    printf("Moda (Estado): %s (Seg: %zu | Ale: %zu | Per: %zu)\n", // Imprime moda e contagens por estado
-                           nomes_estado[resumo.moda_estado], // Converte o enum para texto
-                           resumo.contagem_estados[0],  // Total em ESTADO_SEGURO
-                           resumo.contagem_estados[1],  // Total em ESTADO_ALERTA
-                           resumo.contagem_estados[2]); // Total em ESTADO_PERIGO
-                } else {                                // Se não houver registos carregados:
-                    printf("Sem registos carregados para calcular estatisticas.\n"); // Avisa o utilizador
+                if (colecao.total == 0) {             // Verifica se existem registos carregados
+                    printf("Sem registos carregados para calcular estatisticas.\n"); // Avisa se vazio
+                    break;                              // Sai do switch
                 }
+
+                size_t n = colecao.total;             // Número de registos disponíveis
+                double *arr_co = malloc(n * sizeof(double));   // Array temporário para valores de CO
+                double *arr_temp = malloc(n * sizeof(double)); // Array temporário para valores de Temperatura
+                double *arr_nox = malloc(n * sizeof(double));  // Array temporário para valores de NOx
+
+                if (arr_co == NULL || arr_temp == NULL || arr_nox == NULL) { // Garante que todas as alocações resultaram
+                    free(arr_co);                       // Liberta o que eventualmente foi alocado
+                    free(arr_temp);                     // Liberta o que eventualmente foi alocado
+                    free(arr_nox);                      // Liberta o que eventualmente foi alocado
+                    printf("Erro de memoria ao preparar estatisticas.\n"); // Informa o erro
+                    break;                              // Sai do switch
+                }
+
+                for (size_t i = 0; i < n; i++) {        // Preenche os três arrays com os dados da coleção
+                    arr_co[i] = colecao.itens[i].co;    // Copia leitura de CO
+                    arr_temp[i] = colecao.itens[i].temperatura; // Copia leitura de Temperatura
+                    arr_nox[i] = colecao.itens[i].nox;  // Copia leitura de NOx
+                }
+
+                EstatisticasVariavel est_co, est_temp, est_nox; // Estruturas com os resultados de cada variável
+                bool ok_co = calcular_estatisticas_array(arr_co, n, &est_co);     // Estatísticas de CO
+                bool ok_temp = calcular_estatisticas_array(arr_temp, n, &est_temp); // Estatísticas de Temperatura
+                bool ok_nox = calcular_estatisticas_array(arr_nox, n, &est_nox);  // Estatísticas de NOx
+
+                free(arr_co);                           // Liberta array auxiliar de CO
+                free(arr_temp);                         // Liberta array auxiliar de Temperatura
+                free(arr_nox);                          // Liberta array auxiliar de NOx
+
+                if (!ok_co || !ok_temp || !ok_nox) {    // Verifica se algum cálculo falhou
+                    printf("Erro ao calcular estatisticas gerais.\n"); // Mensagem de erro
+                    break;                              // Sai do switch
+                }
+
+                printf("\n--- ESTATISTICAS GERAIS (CO) ---\n"); // Cabeçalho CO
+                printf("Media:         %.2f\n", est_co.media);         // Média do CO
+                printf("Desvio Padrao: %.2f\n", est_co.desvio_padrao); // Desvio padrão do CO
+                printf("Mediana:       %.2f\n", est_co.mediana);       // Mediana do CO
+                printf("Minimo:        %.2f\n", est_co.minimo);        // Mínimo do CO
+                printf("Maximo:        %.2f\n", est_co.maximo);        // Máximo do CO
+
+                printf("\n--- ESTATISTICAS GERAIS (TEMPERATURA) ---\n"); // Cabeçalho Temperatura
+                printf("Media:         %.2f\n", est_temp.media);         // Média da Temperatura
+                printf("Desvio Padrao: %.2f\n", est_temp.desvio_padrao); // Desvio padrão da Temperatura
+                printf("Mediana:       %.2f\n", est_temp.mediana);       // Mediana da Temperatura
+                printf("Minimo:        %.2f\n", est_temp.minimo);        // Mínimo da Temperatura
+                printf("Maximo:        %.2f\n", est_temp.maximo);        // Máximo da Temperatura
+
+                printf("\n--- ESTATISTICAS GERAIS (NOX) ---\n"); // Cabeçalho NOx
+                printf("Media:         %.2f\n", est_nox.media);         // Média do NOx
+                printf("Desvio Padrao: %.2f\n", est_nox.desvio_padrao); // Desvio padrão do NOx
+                printf("Mediana:       %.2f\n", est_nox.mediana);       // Mediana do NOx
+                printf("Minimo:        %.2f\n", est_nox.minimo);        // Mínimo do NOx
+                printf("Maximo:        %.2f\n", est_nox.maximo);        // Máximo do NOx
+
+                // Se já tinhas impressão da Moda (Estado) no case 2, mantém aqui logo a seguir
                 break;                                  // Sai do switch
             }
 

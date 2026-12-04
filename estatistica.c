@@ -141,3 +141,84 @@ size_t contar_e_listar_outliers_co(const ColecaoRegistos *colecao, double media,
 
     return outliers;                                    // Devolve o total de anomalias encontradas
 }
+
+// Ordena um array auxiliar de double com Bubble Sort (para calcular a mediana sem alterar o original)
+static void ordenar_bubble_sort(double *arr, size_t n) { // Recebe o array auxiliar e o número de elementos
+    if (arr == NULL || n < 2) {                         // Nada para ordenar se tiver 0 ou 1 elemento
+        return;                                         // Termina a função
+    }
+    for (size_t i = 0; i < n - 1; i++) {                // Passagens pelo array
+        bool trocou = false;                            // Otimização: deteta se já está ordenado
+        for (size_t j = 0; j < n - 1 - i; j++) {        // Compara pares adjacentes
+            if (arr[j] > arr[j + 1]) {                  // Se estiverem por ordem inversa:
+                double temp = arr[j];                   // Guarda temporariamente o maior
+                arr[j] = arr[j + 1];                    // Move o menor para a esquerda
+                arr[j + 1] = temp;                      // Move o maior para a direita
+                trocou = true;                          // Regista que houve troca
+            }
+        }
+        if (!trocou) {                                  // Se não houve trocas, o array já está ordenado
+            break;                                      // Sai mais cedo do ciclo externo
+        }
+    }
+}
+
+bool calcular_estatisticas_array(const double *valores, size_t n, EstatisticasVariavel *out) {
+    if (valores == NULL || out == NULL || n == 0) {     // Valida ponteiros e garante que há dados
+        return false;                                   // Falha se não houver registos válidos
+    }
+
+    double soma = 0.0;                                  // Acumulador para a média
+    double min_val = valores[0];                        // Inicializa mínimo com o 1.º elemento
+    double max_val = valores[0];                        // Inicializa máximo com o 1.º elemento
+
+    for (size_t i = 0; i < n; i++) {                    // Percorre todos os valores
+        double v = valores[i];                          // Valor atual
+        soma += v;                                      // Soma para a média
+        if (v < min_val) {                              // Atualiza mínimo se encontrar valor menor
+            min_val = v;                                // Novo mínimo
+        }
+        if (v > max_val) {                              // Atualiza máximo se encontrar valor maior
+            max_val = v;                                // Novo máximo
+        }
+    }
+
+    double media = soma / (double)n;                    // Calcula a média aritmética
+
+    double soma_quadrados = 0.0;                        // Acumulador para variância/desvio padrão
+    for (size_t i = 0; i < n; i++) {                    // Percorre novamente os valores
+        double diff = valores[i] - media;               // Desvio em relação à média
+        soma_quadrados += diff * diff;                  // Soma o quadrado do desvio
+    }
+
+    // Usa n - 1 quando há mais de 1 registo (desvio padrão amostral), ou 0.0 se n == 1
+    double desvio = (n > 1) ? sqrt(soma_quadrados / (double)(n - 1)) : 0.0;
+
+    // Aloca array auxiliar para calcular a mediana sem mexer nos dados originais
+    double *ordenado = malloc(n * sizeof(double));      // Reserva memória para n doubles
+    if (ordenado == NULL) {                             // Verifica se o malloc falhou
+        return false;                                   // Aborta em caso de falta de memória
+    }
+
+    for (size_t i = 0; i < n; i++) {                    // Copia os valores para o array auxiliar
+        ordenado[i] = valores[i];                       // Cópia elemento a elemento
+    }
+
+    ordenar_bubble_sort(ordenado, n);                   // Ordena o array auxiliar
+
+    double mediana;                                     // Guarda a mediana calculada
+    if (n % 2 == 1) {                                   // Se o número de elementos for ímpar:
+        mediana = ordenado[n / 2];                      // Elemento central exato
+    } else {                                            // Se for par:
+        mediana = (ordenado[(n / 2) - 1] + ordenado[n / 2]) / 2.0; // Média dos dois centrais
+    }
+
+    free(ordenado);                                     // Liberta a memória auxiliar sempre
+
+    out->media = media;                                 // Preenche média
+    out->desvio_padrao = desvio;                        // Preenche desvio padrão
+    out->mediana = mediana;                             // Preenche mediana
+    out->minimo = min_val;                              // Preenche mínimo
+    out->maximo = max_val;                              // Preenche máximo
+    return true;                                        // Cálculo concluído com sucesso
+}
